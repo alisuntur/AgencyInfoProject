@@ -1,0 +1,16 @@
+<!-- agency/templates/agency/dashboard.html -->
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Acente Paneli</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .logout { float: right; }
+    </style>
+</head>
+<body>
+    <h2>Hoş Geldin, {{ agency.name }}!</h2>
+    <a href="{% url 'logout' %}" class="logout">Çıkış Yap</a>
+    <p>Burası acente panelin. Turları ve aracı firmaları buradan yönetebilirsin.</p>
+</body>
+</html>
