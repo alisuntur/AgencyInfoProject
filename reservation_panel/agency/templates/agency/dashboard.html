@@ -4,6 +4,33 @@
 {% block page_title %}Genel Bakış{% endblock %}
 
 {% block content %}
+<!-- Bakım ve Sigorta Uyarıları -->
+{% if maintenance_alerts %}
+<div class="mb-8 space-y-4">
+    {% for vehicle in maintenance_alerts %}
+        <div class="bg-amber-50 border-l-4 border-amber-500 p-4 rounded-r-xl shadow-sm flex items-center justify-between">
+            <div class="flex items-center">
+                <div class="w-10 h-10 bg-amber-100 rounded-full flex items-center justify-center text-amber-600 mr-4">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <div>
+                    <h4 class="text-amber-800 font-semibold text-sm">{{ vehicle.brand_model }} ({{ vehicle.license_plate }})</h4>
+                    <p class="text-amber-700 text-xs">
+                        {% if vehicle.next_maintenance_date <= soon %}
+                            <span class="mr-3"><i class="fa-solid fa-wrench mr-1"></i> Bakım: {{ vehicle.next_maintenance_date|date:"d M Y" }}</span>
+                        {% endif %}
+                        {% if vehicle.insurance_expiry_date <= soon %}
+                            <span><i class="fa-solid fa-shield-halved mr-1"></i> Sigorta Bitiş: {{ vehicle.insurance_expiry_date|date:"d M Y" }}</span>
+                        {% endif %}
+                    </p>
+                </div>
+            </div>
+            <a href="{% url 'vehicle_edit' vehicle.pk %}" class="text-xs font-bold text-amber-800 hover:underline">GÜNCELLE &rarr;</a>
+        </div>
+    {% endfor %}
+</div>
+{% endif %}
+
 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
     <!-- Müşteriler -->
     <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 flex items-center hover:shadow-md transition-shadow">
@@ -121,9 +148,9 @@
         </div>
     </div>
     
-    <!-- Grafikler (Yeni Eklendi) -->
+    <!-- Hizmet Dağılımı -->
     <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 flex flex-col justify-center items-center">
-        <h3 class="font-semibold text-gray-800 self-start mb-4">Hizmet Türü Dağılımı</h3>
+        <h3 class="font-semibold text-gray-800 self-start mb-4">Hizmet Dağılımı</h3>
         <div class="w-full max-w-xs aspect-square">
             <canvas id="typeChart"></canvas>
         </div>
@@ -131,8 +158,8 @@
 </div>
 
 <div class="mt-6 bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-    <h3 class="font-semibold text-gray-800 mb-4">Aylık Gelir Trendi</h3>
-    <div class="w-full h-72">
+    <h3 class="font-semibold text-gray-800 mb-4">Finansal Trend (Gelir vs Gider)</h3>
+    <div class="w-full h-80">
         <canvas id="trendChart"></canvas>
     </div>
 </div>
@@ -144,7 +171,8 @@
     const chartLabels = JSON.parse('{{ chart_labels|safe }}');
     const chartData = JSON.parse('{{ chart_data|safe }}');
     const trendLabels = JSON.parse('{{ trend_labels|safe }}');
-    const trendData = JSON.parse('{{ trend_data|safe }}');
+    const revenueTrend = JSON.parse('{{ revenue_trend|safe }}');
+    const expenseTrend = JSON.parse('{{ expense_trend|safe }}');
 
     // Pie Chart
     const ctxPie = document.getElementById('typeChart').getContext('2d');
@@ -154,38 +182,56 @@
             labels: chartLabels,
             datasets: [{
                 data: chartData,
-                backgroundColor: ['#8b5cf6', '#f97316'], // Purple, Orange
+                backgroundColor: ['#8b5cf6', '#f97316'], 
                 borderWidth: 0,
-                hoverOffset: 4
+                hoverOffset: 10
             }]
         },
         options: {
             responsive: true,
             maintainAspectRatio: false,
-            plugins: { legend: { position: 'bottom' } }
+            plugins: { 
+                legend: { position: 'bottom', labels: { usePointStyle: true, padding: 20 } } 
+            }
         }
     });
 
-    // Bar/Line Chart
-    const ctxLine = document.getElementById('trendChart').getContext('2d');
-    new Chart(ctxLine, {
-        type: 'line',
+    // Gelir vs Gider Trend Chart
+    const ctxTrend = document.getElementById('trendChart').getContext('2d');
+    new Chart(ctxTrend, {
+        type: 'bar',
         data: {
             labels: trendLabels,
-            datasets: [{
-                label: 'Aylık Gelir (₺)',
-                data: trendData,
-                borderColor: '#14b8a6', // Teal
-                backgroundColor: 'rgba(20, 184, 166, 0.1)',
-                borderWidth: 2,
-                fill: true,
-                tension: 0.3
-            }]
+            datasets: [
+                {
+                    label: 'Gelir (₺)',
+                    data: revenueTrend,
+                    backgroundColor: '#10b981',
+                    borderRadius: 6,
+                },
+                {
+                    label: 'Gider (₺)',
+                    data: expenseTrend,
+                    backgroundColor: '#ef4444',
+                    borderRadius: 6,
+                }
+            ]
         },
         options: {
             responsive: true,
             maintainAspectRatio: false,
-            scales: { y: { beginAtZero: true } }
+            plugins: {
+                legend: { position: 'top', labels: { usePointStyle: true } }
+            },
+            scales: {
+                y: { 
+                    beginAtZero: true,
+                    grid: { color: '#f3f4f6' }
+                },
+                x: {
+                    grid: { display: false }
+                }
+            }
         }
     });
 </script>

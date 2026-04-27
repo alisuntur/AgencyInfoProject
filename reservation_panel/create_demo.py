@@ -11,20 +11,31 @@ os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'reservation_panel.settings')
 django.setup()
 
 from django.contrib.auth.models import User
-from agency.models import Agency, Customer, Tour, Vehicle, Reservation
+from agency.models import Agency, Customer, Tour, Vehicle, Reservation, UserProfile, Expense
 
 def create_demo_data():
-    username = 'demo'
-    password = 'demo1234'
-    email = 'demo@agency.com'
+    # 1. Admin Kullanıcısını Hazırla
+    if User.objects.filter(username='admin').exists():
+        admin_user = User.objects.get(username='admin')
+        admin_user.set_password('admin123')
+        admin_user.save()
+    else:
+        admin_user = User.objects.create_superuser('admin', 'admin@example.com', 'admin123')
+    
+    # Acente Oluştur (Eski verileri temizleyelim ki çakışmasın)
+    Agency.objects.all().delete()
+    agency = Agency.objects.create(name='Anka Acente A.Ş.', contact_email='info@anka.com')
+    
+    # Admin Profili
+    UserProfile.objects.get_or_create(user=admin_user, agency=agency, role='ADMIN')
+    
+    # Personel Kullanıcısı Oluştur
+    staff_user, _ = User.objects.get_or_create(username='personel')
+    staff_user.set_password('pers123')
+    staff_user.save()
+    UserProfile.objects.get_or_create(user=staff_user, agency=agency, role='STAFF')
 
-    # 1. Kullanıcı ve Acente Oluştur
-    if User.objects.filter(username=username).exists():
-        User.objects.filter(username=username).delete()
-
-    user = User.objects.create_user(username=username, password=password, email=email, first_name='Demo', last_name='Kullanıcı')
-    agency = Agency.objects.create(user=user, name='Demo Acente A.Ş.', contact_email=email)
-    print(f"[OK] Acente oluşturuldu: {agency.name}")
+    print(f"[OK] Acente ve Kullanıcılar oluşturuldu: {agency.name}")
 
     # 2. Müşteriler Oluştur
     customer_names = [
@@ -68,17 +79,22 @@ def create_demo_data():
     ]
     vehicles = []
     for v_type, model, plate, price in vehicle_data:
-        v = Vehicle.objects.create(agency=agency, vehicle_type=v_type, brand_model=model, license_plate=plate, daily_price=price)
+        v = Vehicle.objects.create(
+            agency=agency, vehicle_type=v_type, brand_model=model, 
+            license_plate=plate, daily_price=price,
+            next_maintenance_date=timezone.now().date() + timedelta(days=random.randint(-10, 30)),
+            insurance_expiry_date=timezone.now().date() + timedelta(days=random.randint(-10, 30))
+        )
         vehicles.append(v)
     print(f"[OK] {len(vehicles)} Araç/ATV eklendi.")
 
     # 5. Rezervasyonlar Oluştur
     statuses = ['PENDING', 'CONFIRMED', 'CANCELLED']
-    for i in range(15):
+    for i in range(25):
         cust = random.choice(customers)
         is_tour = random.choice([True, False])
         status = random.choice(statuses)
-        start_date = timezone.now().date() + timedelta(days=random.randint(1, 30))
+        start_date = timezone.now().date() + timedelta(days=random.randint(-30, 30))
         
         if is_tour:
             tour = random.choice(tours)
@@ -95,8 +111,23 @@ def create_demo_data():
                 start_date=start_date, end_date=end_date, 
                 total_price=vehicle.daily_price * days, status=status
             )
-    print("[OK] 15 Rezervasyon eklendi.")
-    print("\n[BİLGİ] Veritabanı canlı verilerle dolduruldu. http://127.0.0.1:8000/login/ adresinden girebilirsiniz.")
+    print("[OK] 25 Rezervasyon eklendi.")
+
+    # 6. Örnek Giderler Ekle
+    expense_cats = ['FUEL', 'SALARY', 'OFFICE', 'MARKETING', 'OTHER']
+    for i in range(10):
+        Expense.objects.create(
+            agency=agency,
+            title=f"Örnek Gider {i+1}",
+            category=random.choice(expense_cats),
+            amount=random.randint(200, 5000),
+            expense_date=timezone.now().date() - timedelta(days=random.randint(0, 90))
+        )
+    print("[OK] 10 Örnek Gider eklendi.")
+
+    print("\n[BİLGİ] Veritabanı başarıyla dolduruldu.")
+    print("Yönetici: admin / admin123")
+    print("Personel: personel / pers123")
 
 if __name__ == "__main__":
     create_demo_data()

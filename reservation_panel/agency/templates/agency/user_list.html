@@ -1,0 +1,64 @@
+{% extends 'agency/base.html' %}
+
+{% block title %}Personel Yönetimi - AgencyInfo{% endblock %}
+{% block page_title %}Personel Yönetimi{% endblock %}
+
+{% block content %}
+<div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+    <div class="p-6 border-b border-gray-200 flex justify-between items-center bg-gray-50/50">
+        <div>
+            <h3 class="text-lg font-bold text-gray-800">Personel Listesi</h3>
+            <p class="text-sm text-gray-500">Sistemdeki tüm acente çalışanları</p>
+        </div>
+        <a href="{% url 'user_add' %}" class="bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-lg transition-colors flex items-center gap-2 shadow-sm">
+            <i class="fa-solid fa-user-plus"></i> Yeni Personel Ekle
+        </a>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+            <thead>
+                <tr class="bg-gray-50 text-gray-600 text-sm uppercase tracking-wider">
+                    <th class="px-6 py-4 font-semibold">Kullanıcı Adı</th>
+                    <th class="px-6 py-4 font-semibold">E-posta</th>
+                    <th class="px-6 py-4 font-semibold">Rol</th>
+                    <th class="px-6 py-4 font-semibold">Kayıt Tarihi</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100">
+                {% for profile in profiles %}
+                <tr class="hover:bg-gray-50 transition-colors group">
+                    <td class="px-6 py-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-8 h-8 bg-teal-100 text-teal-700 rounded-full flex items-center justify-center font-bold text-xs">
+                                {{ profile.user.username|make_list|first|upper }}
+                            </div>
+                            <span class="font-medium text-gray-900">{{ profile.user.username }}</span>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 text-gray-600">{{ profile.user.email|default:"-" }}</td>
+                    <td class="px-6 py-4">
+                        {% if profile.role == 'ADMIN' %}
+                        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-purple-100 text-purple-700 border border-purple-200">
+                            <i class="fa-solid fa-shield-halved mr-1"></i> Yönetici
+                        </span>
+                        {% else %}
+                        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-700 border border-blue-200">
+                            <i class="fa-solid fa-user-tie mr-1"></i> Personel
+                        </span>
+                        {% endif %}
+                    </td>
+                    <td class="px-6 py-4 text-gray-500 text-sm">{{ profile.user.date_joined|date:"d M Y" }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="4" class="px-6 py-10 text-center text-gray-500 italic">
+                        Henüz kayıtlı personel bulunmuyor.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

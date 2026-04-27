@@ -15,3 +15,8 @@ env/
 ENV/
 env.bak/
 venv.bak/
+
+# Media and Uploads
+reservation_panel/media/
+*.xlsx
+*.pdf

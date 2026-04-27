@@ -3,7 +3,6 @@ from django.db import models
 from django.contrib.auth.models import User
 
 class Agency(models.Model):
-    user = models.OneToOneField(User, on_delete=models.CASCADE)
     name = models.CharField(max_length=100)
     contact_email = models.EmailField()
     created_at = models.DateTimeField(auto_now_add=True)
@@ -11,12 +10,26 @@ class Agency(models.Model):
     def __str__(self):
         return self.name
 
+class UserProfile(models.Model):
+    ROLES = (
+        ('ADMIN', 'Yönetici'),
+        ('STAFF', 'Personel'),
+    )
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
+    agency = models.ForeignKey(Agency, on_delete=models.CASCADE, related_name='members')
+    role = models.CharField(max_length=10, choices=ROLES, default='STAFF')
+
+    def __str__(self):
+        return f"{self.user.username} ({self.get_role_display()}) - {self.agency.name}"
+
 class Customer(models.Model):
     agency = models.ForeignKey(Agency, on_delete=models.CASCADE, related_name='customers')
     full_name = models.CharField(max_length=150)
     phone = models.CharField(max_length=20, blank=True, null=True)
     email = models.EmailField(blank=True, null=True)
     notes = models.TextField(blank=True, null=True)
+    identity_image = models.ImageField(upload_to='customers/identity/', blank=True, null=True, verbose_name='Kimlik Fotoğrafı')
+    license_image = models.ImageField(upload_to='customers/license/', blank=True, null=True, verbose_name='Ehliyet Fotoğrafı')
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -42,6 +55,8 @@ class Vehicle(models.Model):
     brand_model = models.CharField(max_length=100)
     license_plate = models.CharField(max_length=20, blank=True, null=True)
     daily_price = models.DecimalField(max_digits=10, decimal_places=2)
+    next_maintenance_date = models.DateField(blank=True, null=True, verbose_name='Gelecek Bakım Tarihi')
+    insurance_expiry_date = models.DateField(blank=True, null=True, verbose_name='Sigorta Bitiş Tarihi')
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

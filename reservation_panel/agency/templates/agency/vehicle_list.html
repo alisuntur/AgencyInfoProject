@@ -19,6 +19,7 @@
                     <th class="py-4 px-6 font-medium">Marka / Model</th>
                     <th class="py-4 px-6 font-medium">Plaka</th>
                     <th class="py-4 px-6 font-medium text-right">Günlük Fiyat</th>
+                    <th class="py-4 px-6 font-medium text-center">Bakım / Sigorta</th>
                     <th class="py-4 px-6 font-medium text-center">İşlemler</th>
                 </tr>
             </thead>
@@ -35,6 +36,16 @@
                     <td class="py-3 px-6 font-semibold text-gray-800">{{ vehicle.brand_model }}</td>
                     <td class="py-3 px-6 text-gray-600">{{ vehicle.license_plate|default:"-" }}</td>
                     <td class="py-3 px-6 font-medium text-orange-600 text-right">₺{{ vehicle.daily_price }}</td>
+                    <td class="py-3 px-6 text-center">
+                        <div class="text-xs space-y-1">
+                            <div class="{% if vehicle.next_maintenance_date < today %}text-red-600 font-bold{% elif vehicle.next_maintenance_date < soon %}text-orange-600{% else %}text-gray-500{% endif %}">
+                                <i class="fa-solid fa-wrench mr-1"></i> {{ vehicle.next_maintenance_date|date:"d M Y"|default:"-" }}
+                            </div>
+                            <div class="{% if vehicle.insurance_expiry_date < today %}text-red-600 font-bold{% elif vehicle.insurance_expiry_date < soon %}text-orange-600{% else %}text-gray-500{% endif %}">
+                                <i class="fa-solid fa-shield-halved mr-1"></i> {{ vehicle.insurance_expiry_date|date:"d M Y"|default:"-" }}
+                            </div>
+                        </div>
+                    </td>
                     <td class="py-3 px-6 text-center">
                         <a href="{% url 'vehicle_edit' vehicle.pk %}" class="text-blue-500 hover:text-blue-700" title="Düzenle"><i class="fa-solid fa-pen-to-square"></i></a>
                     </td>

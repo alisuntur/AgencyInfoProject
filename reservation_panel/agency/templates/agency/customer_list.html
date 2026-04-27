@@ -19,6 +19,7 @@
                     <th class="py-4 px-6 font-medium">Telefon</th>
                     <th class="py-4 px-6 font-medium">E-posta</th>
                     <th class="py-4 px-6 font-medium">Kayıt Tarihi</th>
+                    <th class="py-4 px-6 font-medium text-center">Belgeler</th>
                     <th class="py-4 px-6 font-medium text-center">İşlemler</th>
                 </tr>
             </thead>
@@ -29,6 +30,17 @@
                     <td class="py-3 px-6 text-gray-600">{{ customer.phone|default:"-" }}</td>
                     <td class="py-3 px-6 text-gray-600">{{ customer.email|default:"-" }}</td>
                     <td class="py-3 px-6 text-gray-500">{{ customer.created_at|date:"d M Y" }}</td>
+                    <td class="py-3 px-6 text-center space-x-2">
+                        {% if customer.identity_image %}
+                            <a href="{{ customer.identity_image.url }}" target="_blank" class="text-gray-400 hover:text-teal-600" title="Kimlik Görseli"><i class="fa-solid fa-id-card"></i></a>
+                        {% endif %}
+                        {% if customer.license_image %}
+                            <a href="{{ customer.license_image.url }}" target="_blank" class="text-gray-400 hover:text-amber-600" title="Ehliyet Görseli"><i class="fa-solid fa-id-badge"></i></a>
+                        {% endif %}
+                        {% if not customer.identity_image and not customer.license_image %}
+                            <span class="text-gray-300">-</span>
+                        {% endif %}
+                    </td>
                     <td class="py-3 px-6 text-center">
                         <a href="{% url 'customer_edit' customer.pk %}" class="text-blue-500 hover:text-blue-700" title="Düzenle"><i class="fa-solid fa-pen-to-square"></i></a>
                     </td>

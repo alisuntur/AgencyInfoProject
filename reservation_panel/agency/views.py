@@ -1,24 +1,46 @@
 # agency/views.py
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
-from django.db.models import Sum
+from django.db.models import Sum, Q
 from django.http import HttpResponse
-from .models import Customer, Tour, Vehicle, Reservation, Payment, Expense
-from .forms import CustomerForm, TourForm, VehicleForm, ReservationForm, PaymentForm, ExpenseForm
+from .models import Customer, Tour, Vehicle, Reservation, Payment, Expense, UserProfile
+from .forms import CustomerForm, TourForm, VehicleForm, ReservationForm, PaymentForm, ExpenseForm, UserCreateForm
 import openpyxl
 
 from django.db.models.functions import TruncMonth
 import json
 
+def admin_only(view_func):
+    def wrapper_func(request, *args, **kwargs):
+        if request.user.profile.role == 'ADMIN':
+            return view_func(request, *args, **kwargs)
+        else:
+            return HttpResponse("Bu sayfaya erişim yetkiniz yok.", status=403)
+    return wrapper_func
+
 @login_required
 def dashboard(request):
-    agency = request.user.agency
+    import json
+    from django.utils import timezone
+    from datetime import timedelta
+    agency = request.user.profile.agency
+    today = timezone.now().date()
+    soon = today + timedelta(days=15)
+
+    # Temel İstatistikler
     total_customers = Customer.objects.filter(agency=agency).count()
     total_tours = Tour.objects.filter(agency=agency).count()
     total_vehicles = Vehicle.objects.filter(agency=agency).count()
     revenue = Reservation.objects.filter(agency=agency, status__in=['PENDING', 'CONFIRMED']).aggregate(Sum('total_price'))['total_price__sum'] or 0.00
-    total_expenses = Expense.objects.filter(agency=agency).aggregate(Sum('amount'))['amount__sum'] or 0.00
-    net_profit = float(revenue) - float(total_expenses)
+    total_expenses_sum = Expense.objects.filter(agency=agency).aggregate(Sum('amount'))['amount__sum'] or 0.00
+    net_profit = float(revenue) - float(total_expenses_sum)
+
+    # Yaklaşan Bakım/Sigorta Uyarıları
+    maintenance_alerts = Vehicle.objects.filter(
+        agency=agency
+    ).filter(
+        Q(next_maintenance_date__lte=soon) | Q(insurance_expiry_date__lte=soon)
+    ).order_by('next_maintenance_date')
 
     recent_reservations = Reservation.objects.filter(agency=agency).order_by('-created_at')[:5]
     
@@ -26,58 +48,96 @@ def dashboard(request):
     tour_count = Reservation.objects.filter(agency=agency, tour__isnull=False).count()
     vehicle_count = Reservation.objects.filter(agency=agency, vehicle__isnull=False).count()
     
-    # 2. Son Aylara Göre Rezervasyon Trendi (Bar Chart)
-    monthly_stats = Reservation.objects.filter(agency=agency).annotate(month=TruncMonth('start_date')).values('month').annotate(total=Sum('total_price')).order_by('month')
-    months = []
-    revenues = []
-    for stat in monthly_stats:
-        if stat['month']:
-            months.append(stat['month'].strftime('%b %Y'))
-            revenues.append(float(stat['total'] or 0))
+    # 2. Son 6 Aylık Finansal Trend (Bar Chart)
+    six_months_ago = today - timedelta(days=180)
+    monthly_revenue = Reservation.objects.filter(agency=agency, start_date__gte=six_months_ago).annotate(month=TruncMonth('start_date')).values('month').annotate(total=Sum('total_price')).order_by('month')
+    monthly_expenses = Expense.objects.filter(agency=agency, expense_date__gte=six_months_ago).annotate(month=TruncMonth('expense_date')).values('month').annotate(total=Sum('amount')).order_by('month')
+
+    # Verileri Birleştirme (Kronolojik ve Türkçe Sıralama)
+    turkish_months = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"]
+    stats_dict = {}
+    
+    # Son 6 ayı hesapla ve Türkçe isimlerini ekle
+    for i in range(5, -1, -1):
+        target_date = today.replace(day=1) - timedelta(days=i*30)
+        # Basitçe ay-yıl formatı oluştur (Türkçe ay ismiyle)
+        m_name = turkish_months[target_date.month - 1]
+        m_str = f"{m_name} {target_date.year}"
+        stats_dict[m_str] = {'revenue': 0, 'expense': 0}
+
+    for r in monthly_revenue:
+        if r['month']:
+            m_name = turkish_months[r['month'].month - 1]
+            m_str = f"{m_name} {r['month'].year}"
+            if m_str in stats_dict:
+                stats_dict[m_str]['revenue'] = float(r['total'])
+    
+    for e in monthly_expenses:
+        if e['month']:
+            m_name = turkish_months[e['month'].month - 1]
+            m_str = f"{m_name} {e['month'].year}"
+            if m_str in stats_dict:
+                stats_dict[m_str]['expense'] = float(e['total'])
+
+    months = list(stats_dict.keys())
+    revenue_data = [v['revenue'] for v in stats_dict.values()]
+    expense_data = [v['expense'] for v in stats_dict.values()]
 
     context = {
         'total_customers': total_customers,
         'total_tours': total_tours,
         'total_vehicles': total_vehicles,
         'total_revenue': revenue,
-        'total_expenses': total_expenses,
+        'total_expenses': total_expenses_sum,
         'net_profit': net_profit,
         'recent_reservations': recent_reservations,
+        'maintenance_alerts': maintenance_alerts,
+        'today': today,
+        'soon': soon,
         'chart_labels': json.dumps(['Tur', 'Araç/ATV']),
         'chart_data': json.dumps([tour_count, vehicle_count]),
         'trend_labels': json.dumps(months),
-        'trend_data': json.dumps(revenues),
+        'revenue_trend': json.dumps(revenue_data),
+        'expense_trend': json.dumps(expense_data),
     }
     return render(request, 'agency/dashboard.html', context)
 
 # --- LIST VIEWS ---
 @login_required
 def customer_list(request):
-    customers = Customer.objects.filter(agency=request.user.agency).order_by('-created_at')
+    customers = Customer.objects.filter(agency=request.user.profile.agency).order_by('-created_at')
     return render(request, 'agency/customer_list.html', {'customers': customers})
 
 @login_required
 def tour_list(request):
-    tours = Tour.objects.filter(agency=request.user.agency).order_by('-created_at')
+    tours = Tour.objects.filter(agency=request.user.profile.agency).order_by('-created_at')
     return render(request, 'agency/tour_list.html', {'tours': tours})
 
 @login_required
 def vehicle_list(request):
-    vehicles = Vehicle.objects.filter(agency=request.user.agency).order_by('-created_at')
-    return render(request, 'agency/vehicle_list.html', {'vehicles': vehicles})
+    from django.utils import timezone
+    from datetime import timedelta
+    today = timezone.now().date()
+    soon = today + timedelta(days=15)
+    vehicles = Vehicle.objects.filter(agency=request.user.profile.agency).order_by('-created_at')
+    return render(request, 'agency/vehicle_list.html', {
+        'vehicles': vehicles,
+        'today': today,
+        'soon': soon
+    })
 
 @login_required
 def reservation_list(request):
-    reservations = Reservation.objects.filter(agency=request.user.agency).order_by('-start_date')
+    reservations = Reservation.objects.filter(agency=request.user.profile.agency).order_by('-start_date')
     return render(request, 'agency/reservation_list.html', {'reservations': reservations})
 
 # --- CREATE & UPDATE VIEWS ---
 def generic_edit(request, form_class, model_class, list_url_name, pk=None, template_name='agency/generic_form.html'):
-    agency = request.user.agency
+    agency = request.user.profile.agency
     instance = get_object_or_404(model_class, pk=pk, agency=agency) if pk else None
     
     if request.method == 'POST':
-        form = form_class(request.POST, instance=instance)
+        form = form_class(request.POST, request.FILES, instance=instance)
         if form.is_valid():
             obj = form.save(commit=False)
             obj.agency = agency
@@ -108,7 +168,7 @@ def reservation_edit(request, pk=None): return generic_edit(request, Reservation
 # --- PAYMENT ---
 @login_required
 def add_payment(request, reservation_id):
-    reservation = get_object_or_404(Reservation, pk=reservation_id, agency=request.user.agency)
+    reservation = get_object_or_404(Reservation, pk=reservation_id, agency=request.user.profile.agency)
     if request.method == 'POST':
         form = PaymentForm(request.POST)
         if form.is_valid():
@@ -142,7 +202,7 @@ def export_tours_excel(request):
     headers = ["Tur Adı", "Açıklama", "Fiyat", "Oluşturulma Tarihi"]
     ws.append(headers)
     
-    tours = Tour.objects.filter(agency=request.user.agency)
+    tours = Tour.objects.filter(agency=request.user.profile.agency)
     for tour in tours:
         ws.append([tour.name, tour.description, tour.price, tour.created_at.strftime('%Y-%m-%d')])
         
@@ -161,7 +221,7 @@ def export_reservations_excel(request):
     headers = ["Müşteri", "Hizmet Türü", "Başlangıç", "Bitiş", "Durum", "Toplam Fiyat", "Ödenen", "Kalan"]
     ws.append(headers)
     
-    reservations = Reservation.objects.filter(agency=request.user.agency)
+    reservations = Reservation.objects.filter(agency=request.user.profile.agency)
     for res in reservations:
         hizmet = res.tour.name if res.tour else (res.vehicle.brand_model if res.vehicle else "-")
         paid = res.payments.aggregate(Sum('amount'))['amount__sum'] or 0
@@ -188,7 +248,7 @@ def calendar_view(request):
 
 @login_required
 def api_reservations(request):
-    reservations = Reservation.objects.filter(agency=request.user.agency)
+    reservations = Reservation.objects.filter(agency=request.user.profile.agency)
     events = []
     for res in reservations:
         if res.tour:
@@ -213,39 +273,120 @@ def api_reservations(request):
 
 # --- EXPENSE VIEWS ---
 @login_required
+@admin_only
 def expense_list(request):
-    expenses = Expense.objects.filter(agency=request.user.agency).order_by('-expense_date')
+    expenses = Expense.objects.filter(agency=request.user.profile.agency).order_by('-expense_date')
     return render(request, 'agency/expense_list.html', {'expenses': expenses})
 
 @login_required
 def expense_edit(request, pk=None): return generic_edit(request, ExpenseForm, Expense, 'expense_list', pk)
 
-# --- PDF RECEIPT ---
-from django.template.loader import get_template
-from xhtml2pdf import pisa
+import openpyxl
+from django.utils import timezone
 
 @login_required
-def generate_receipt_pdf(request, pk):
-    reservation = get_object_or_404(Reservation, pk=pk, agency=request.user.agency)
-    template_path = 'agency/receipt_pdf.html'
+def generate_receipt_excel(request, pk):
+    reservation = get_object_or_404(Reservation, pk=pk, agency=request.user.profile.agency)
     
     paid = reservation.payments.aggregate(Sum('amount'))['amount__sum'] or 0
     kalan = float(reservation.total_price) - float(paid)
 
-    context = {
-        'reservation': reservation,
-        'agency': request.user.agency,
-        'paid': paid,
-        'kalan': kalan
-    }
+    workbook = openpyxl.Workbook()
+    sheet = workbook.active
+    sheet.title = f"Makbuz_{reservation.pk}"
+
+    # Sütun Genişlikleri
+    sheet.column_dimensions['A'].width = 30
+    sheet.column_dimensions['B'].width = 20
+    sheet.column_dimensions['C'].width = 20
+
+    # Başlık
+    sheet['A1'] = request.user.profile.agency.name
+    sheet.merge_cells('A1:C1')
+    sheet['A1'].font = openpyxl.styles.Font(bold=True, size=16)
+    sheet['A1'].alignment = openpyxl.styles.Alignment(horizontal='center')
+
+    sheet['A2'] = "Rezervasyon ve Ödeme Makbuzu"
+    sheet.merge_cells('A2:C2')
+    sheet['A2'].alignment = openpyxl.styles.Alignment(horizontal='center')
+
+    # Müşteri Bilgileri
+    sheet['A4'] = "Müşteri:"
+    sheet['B4'] = reservation.customer.full_name
     
-    response = HttpResponse(content_type='application/pdf')
-    response['Content-Disposition'] = f'attachment; filename="makbuz_{reservation.pk}.pdf"'
+    sheet['A5'] = "Tarih:"
+    sheet['B5'] = timezone.now().strftime("%d %m %Y")
     
-    template = get_template(template_path)
-    html = template.render(context)
+    sheet['A6'] = "Rezervasyon ID:"
+    sheet['B6'] = f"#{reservation.id}"
+
+    # Tablo Başlıkları
+    sheet['A8'] = "Açıklama"
+    sheet['B8'] = "Başlangıç"
+    sheet['C8'] = "Bitiş"
+    for cell in ['A8', 'B8', 'C8']:
+        sheet[cell].font = openpyxl.styles.Font(bold=True)
+        sheet[cell].fill = openpyxl.styles.PatternFill(start_color="F0F0F0", end_color="F0F0F0", fill_type="solid")
+
+    # Detaylar
+    if reservation.tour:
+        desc = f"Tur: {reservation.tour.name}"
+    elif reservation.vehicle:
+        desc = f"Araç: {reservation.vehicle.brand_model}"
+    else:
+        desc = "Diğer"
+        
+    sheet['A9'] = desc
+    sheet['B9'] = reservation.start_date.strftime("%d %m %Y")
+    sheet['C9'] = reservation.end_date.strftime("%d %m %Y") if reservation.end_date else "-"
+
+    # Finansal Özet
+    sheet['B11'] = "Toplam Tutar:"
+    sheet['C11'] = f"{reservation.total_price} TL"
     
-    pisa_status = pisa.CreatePDF(html, dest=response)
-    if pisa_status.err:
-        return HttpResponse('Makbuz oluşturulurken bir hata oluştu.')
+    sheet['B12'] = "Ödenen:"
+    sheet['C12'] = f"{paid} TL"
+    
+    sheet['B13'] = "Kalan Bakiye:"
+    sheet['C13'] = f"{kalan} TL"
+    sheet['B13'].font = openpyxl.styles.Font(bold=True, color="FF0000")
+    sheet['C13'].font = openpyxl.styles.Font(bold=True, color="FF0000")
+
+    # Alt Bilgi
+    sheet['A15'] = "Bizi tercih ettiginiz icin tesekkur ederiz!"
+    sheet.merge_cells('A15:C15')
+    sheet['A15'].alignment = openpyxl.styles.Alignment(horizontal='center')
+
+    response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    response['Content-Disposition'] = f'attachment; filename="makbuz_{reservation.pk}.xlsx"'
+    workbook.save(response)
+    
     return response
+
+@login_required
+@admin_only
+def user_list(request):
+    profiles = UserProfile.objects.filter(agency=request.user.profile.agency)
+    return render(request, 'agency/user_list.html', {'profiles': profiles})
+
+@login_required
+@admin_only
+def user_create(request):
+    if request.method == 'POST':
+        form = UserCreateForm(request.POST)
+        if form.is_valid():
+            user = form.save()
+            UserProfile.objects.create(
+                user=user,
+                agency=request.user.profile.agency,
+                role=form.cleaned_data['role']
+            )
+            return redirect('user_list')
+    else:
+        form = UserCreateForm()
+    
+    return render(request, 'agency/generic_form.html', {
+        'form': form,
+        'title': "Yeni Personel Ekle",
+        'list_url_name': 'user_list'
+    })

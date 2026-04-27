@@ -12,7 +12,7 @@ class TailwindModelForm(forms.ModelForm):
 class CustomerForm(TailwindModelForm):
     class Meta:
         model = Customer
-        fields = ['full_name', 'phone', 'email', 'notes']
+        fields = ['full_name', 'phone', 'email', 'identity_image', 'license_image', 'notes']
 
 class TourForm(TailwindModelForm):
     class Meta:
@@ -22,7 +22,11 @@ class TourForm(TailwindModelForm):
 class VehicleForm(TailwindModelForm):
     class Meta:
         model = Vehicle
-        fields = ['vehicle_type', 'brand_model', 'license_plate', 'daily_price']
+        fields = ['vehicle_type', 'brand_model', 'license_plate', 'daily_price', 'next_maintenance_date', 'insurance_expiry_date']
+        widgets = {
+            'next_maintenance_date': forms.DateInput(attrs={'type': 'date'}),
+            'insurance_expiry_date': forms.DateInput(attrs={'type': 'date'}),
+        }
 
 class ReservationForm(TailwindModelForm):
     class Meta:
@@ -69,3 +73,24 @@ class ExpenseForm(TailwindModelForm):
         widgets = {
             'expense_date': forms.DateInput(attrs={'type': 'date'}),
         }
+from django.contrib.auth.models import User
+
+class UserCreateForm(forms.ModelForm):
+    password = forms.CharField(widget=forms.PasswordInput, label="Şifre")
+    role = forms.ChoiceField(choices=(('ADMIN', 'Yönetici'), ('STAFF', 'Personel')), label="Rol")
+
+    class Meta:
+        model = User
+        fields = ['username', 'email', 'password']
+    
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field_name, field in self.fields.items():
+            field.widget.attrs['class'] = 'w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition-colors'
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        user.set_password(self.cleaned_data["password"])
+        if commit:
+            user.save()
+        return user
