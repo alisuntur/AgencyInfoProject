@@ -1,16 +1,102 @@
-<!-- agency/templates/agency/dashboard.html -->
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Acente Paneli</title>
-    <style>
-        body { font-family: Arial, sans-serif; padding: 20px; }
-        .logout { float: right; }
-    </style>
-</head>
-<body>
-    <h2>Hoş Geldin, {{ agency.name }}!</h2>
-    <a href="{% url 'logout' %}" class="logout">Çıkış Yap</a>
-    <p>Burası acente panelin. Turları ve aracı firmaları buradan yönetebilirsin.</p>
-</body>
-</html>
+{% extends 'agency/base.html' %}
+
+{% block title %}Dashboard | AgencyInfo{% endblock %}
+{% block page_title %}Genel Bakış{% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+    <!-- Müşteriler -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 flex items-center hover:shadow-md transition-shadow">
+        <div class="w-14 h-14 rounded-full bg-blue-50 flex items-center justify-center text-blue-500 mr-4">
+            <i class="fa-solid fa-users text-2xl"></i>
+        </div>
+        <div>
+            <p class="text-sm font-medium text-gray-500">Toplam Müşteri</p>
+            <h3 class="text-2xl font-bold text-gray-800">{{ total_customers }}</h3>
+        </div>
+    </div>
+
+    <!-- Turlar -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 flex items-center hover:shadow-md transition-shadow">
+        <div class="w-14 h-14 rounded-full bg-purple-50 flex items-center justify-center text-purple-500 mr-4">
+            <i class="fa-solid fa-map-location-dot text-2xl"></i>
+        </div>
+        <div>
+            <p class="text-sm font-medium text-gray-500">Aktif Turlar</p>
+            <h3 class="text-2xl font-bold text-gray-800">{{ total_tours }}</h3>
+        </div>
+    </div>
+
+    <!-- Araçlar -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 flex items-center hover:shadow-md transition-shadow">
+        <div class="w-14 h-14 rounded-full bg-orange-50 flex items-center justify-center text-orange-500 mr-4">
+            <i class="fa-solid fa-car text-2xl"></i>
+        </div>
+        <div>
+            <p class="text-sm font-medium text-gray-500">Filo (Araç/ATV)</p>
+            <h3 class="text-2xl font-bold text-gray-800">{{ total_vehicles }}</h3>
+        </div>
+    </div>
+
+    <!-- Kazanç -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 flex items-center hover:shadow-md transition-shadow">
+        <div class="w-14 h-14 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-500 mr-4">
+            <i class="fa-solid fa-wallet text-2xl"></i>
+        </div>
+        <div>
+            <p class="text-sm font-medium text-gray-500">Bekleyen/Onaylı Ciro</p>
+            <h3 class="text-2xl font-bold text-gray-800">₺{{ total_revenue|floatformat:2 }}</h3>
+        </div>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <!-- Son Rezervasyonlar -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+        <div class="px-6 py-4 border-b border-gray-100 bg-gray-50/50 flex justify-between items-center">
+            <h3 class="font-semibold text-gray-800">Son Rezervasyonlar</h3>
+            <a href="{% url 'reservation_list' %}" class="text-sm text-teal-600 hover:text-teal-700 font-medium">Tümünü Gör &rarr;</a>
+        </div>
+        <div class="p-0">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-white border-b border-gray-100 text-sm text-gray-500">
+                        <th class="py-3 px-6 font-medium">Müşteri</th>
+                        <th class="py-3 px-6 font-medium">Tür</th>
+                        <th class="py-3 px-6 font-medium">Tarih</th>
+                        <th class="py-3 px-6 font-medium text-right">Durum</th>
+                    </tr>
+                </thead>
+                <tbody class="text-sm">
+                    {% for res in recent_reservations %}
+                    <tr class="border-b border-gray-50 hover:bg-gray-50 transition-colors">
+                        <td class="py-3 px-6 font-medium text-gray-800">{{ res.customer.full_name }}</td>
+                        <td class="py-3 px-6 text-gray-600">
+                            {% if res.tour %}
+                                <span class="text-purple-600"><i class="fa-solid fa-map-location-dot mr-1"></i> {{ res.tour.name }}</span>
+                            {% elif res.vehicle %}
+                                <span class="text-orange-600"><i class="fa-solid fa-car mr-1"></i> {{ res.vehicle.brand_model }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="py-3 px-6 text-gray-600">{{ res.start_date|date:"d M Y" }}</td>
+                        <td class="py-3 px-6 text-right">
+                            {% if res.status == 'CONFIRMED' %}
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">Onaylandı</span>
+                            {% elif res.status == 'PENDING' %}
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">Bekliyor</span>
+                            {% else %}
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">İptal</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="4" class="py-6 text-center text-gray-500">Henüz rezervasyon bulunmuyor.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

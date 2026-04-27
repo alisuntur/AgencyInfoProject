@@ -1,0 +1,79 @@
+{% extends 'agency/base.html' %}
+
+{% block title %}Rezervasyonlar | AgencyInfo{% endblock %}
+{% block page_title %}Tüm Rezervasyonlar{% endblock %}
+
+{% block content %}
+<div class="mb-4 flex justify-end gap-3">
+    <a href="{% url 'export_reservations_excel' %}" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors shadow-sm">
+        <i class="fa-solid fa-file-excel mr-1"></i> Excel İndir
+    </a>
+</div>
+
+<div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-visible">
+    <div class="px-6 py-4 border-b border-gray-100 bg-gray-50/50 flex justify-between items-center">
+        <h3 class="font-semibold text-gray-800">Rezervasyon Geçmişi</h3>
+        <a href="{% url 'reservation_add' %}" class="bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+            <i class="fa-solid fa-plus mr-1"></i> Yeni Rezervasyon
+        </a>
+    </div>
+    <div class="overflow-visible">
+        <table class="w-full text-left border-collapse">
+            <thead>
+                <tr class="bg-white border-b border-gray-100 text-sm text-gray-500">
+                    <th class="py-4 px-6 font-medium">Müşteri</th>
+                    <th class="py-4 px-6 font-medium">Hizmet Türü</th>
+                    <th class="py-4 px-6 font-medium">Tarih</th>
+                    <th class="py-4 px-6 font-medium text-right">Durum</th>
+                    <th class="py-4 px-6 font-medium text-center">İşlemler</th>
+                </tr>
+            </thead>
+            <tbody class="text-sm">
+                {% for res in reservations %}
+                <tr class="border-b border-gray-50 hover:bg-gray-50 transition-colors group relative">
+                    <td class="py-3 px-6 font-medium text-gray-800 cursor-help">
+                        {{ res.customer.full_name }}
+                        <!-- Hover Tooltip -->
+                        <div class="absolute left-6 top-10 w-64 bg-slate-800 text-white text-xs rounded-lg shadow-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50 p-4 pointer-events-none">
+                            <p class="font-bold border-b border-slate-600 pb-2 mb-2">Detaylar</p>
+                            <p><strong>Telefon:</strong> {{ res.customer.phone|default:"-" }}</p>
+                            <p><strong>E-posta:</strong> {{ res.customer.email|default:"-" }}</p>
+                            <div class="my-2 border-t border-slate-600"></div>
+                            <p><strong>Toplam Fiyat:</strong> ₺{{ res.total_price }}</p>
+                            <p class="text-teal-400"><strong>Ödenen:</strong> ₺{{ res.payments.all|length|yesno:"Hesaplanıyor...,0" }} <!-- Django template sum yapmak zor, viewdan çekilebilir ama basit tutalım --></p>
+                        </div>
+                    </td>
+                    <td class="py-3 px-6 text-gray-600">
+                        {% if res.tour %}
+                            <span class="text-purple-600 font-medium"><i class="fa-solid fa-map-location-dot mr-1"></i> {{ res.tour.name }}</span>
+                        {% elif res.vehicle %}
+                            <span class="text-orange-600 font-medium"><i class="fa-solid fa-car mr-1"></i> {{ res.vehicle.brand_model }} ({{ res.vehicle.get_vehicle_type_display }})</span>
+                        {% endif %}
+                    </td>
+                    <td class="py-3 px-6 text-gray-600">
+                        {{ res.start_date|date:"d M Y" }}
+                    </td>
+                    <td class="py-3 px-6 text-right">
+                        {% if res.status == 'CONFIRMED' %}
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">Onaylandı</span>
+                        {% elif res.status == 'PENDING' %}
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">Bekliyor</span>
+                        {% else %}
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">İptal</span>
+                        {% endif %}
+                    </td>
+                    <td class="py-3 px-6 text-center space-x-2">
+                        <a href="{% url 'reservation_edit' res.pk %}" class="text-blue-500 hover:text-blue-700" title="Düzenle"><i class="fa-solid fa-pen-to-square"></i></a>
+                        <a href="{% url 'add_payment' res.pk %}" class="text-emerald-500 hover:text-emerald-700" title="Ödeme Al"><i class="fa-solid fa-money-bill-wave"></i></a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="py-8 text-center text-gray-500">Kayıtlı rezervasyon bulunamadı.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

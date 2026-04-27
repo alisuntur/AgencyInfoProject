@@ -1,0 +1,49 @@
+{% extends 'agency/base.html' %}
+
+{% block title %}Turlar | AgencyInfo{% endblock %}
+{% block page_title %}Tur Listesi{% endblock %}
+
+{% block content %}
+<div class="mb-4 flex justify-end gap-3">
+    <a href="{% url 'export_tours_excel' %}" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors shadow-sm">
+        <i class="fa-solid fa-file-excel mr-1"></i> Excel İndir
+    </a>
+</div>
+
+<div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+    <div class="px-6 py-4 border-b border-gray-100 bg-gray-50/50 flex justify-between items-center">
+        <h3 class="font-semibold text-gray-800">Mevcut Turlar</h3>
+        <a href="{% url 'tour_add' %}" class="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+            <i class="fa-solid fa-plus mr-1"></i> Yeni Tur
+        </a>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+            <thead>
+                <tr class="bg-white border-b border-gray-100 text-sm text-gray-500">
+                    <th class="py-4 px-6 font-medium">Tur Adı</th>
+                    <th class="py-4 px-6 font-medium">Açıklama</th>
+                    <th class="py-4 px-6 font-medium text-right">Fiyat</th>
+                    <th class="py-4 px-6 font-medium text-center">İşlemler</th>
+                </tr>
+            </thead>
+            <tbody class="text-sm">
+                {% for tour in tours %}
+                <tr class="border-b border-gray-50 hover:bg-gray-50 transition-colors">
+                    <td class="py-3 px-6 font-semibold text-gray-800">{{ tour.name }}</td>
+                    <td class="py-3 px-6 text-gray-600 truncate max-w-xs">{{ tour.description|default:"-" }}</td>
+                    <td class="py-3 px-6 font-medium text-purple-600 text-right">₺{{ tour.price }}</td>
+                    <td class="py-3 px-6 text-center">
+                        <a href="{% url 'tour_edit' tour.pk %}" class="text-blue-500 hover:text-blue-700" title="Düzenle"><i class="fa-solid fa-pen-to-square"></i></a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="4" class="py-8 text-center text-gray-500">Kayıtlı tur bulunamadı.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,45 @@
+{% extends 'agency/base.html' %}
+
+{% block title %}Müşteriler | AgencyInfo{% endblock %}
+{% block page_title %}Müşteri Listesi{% endblock %}
+
+{% block content %}
+<div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+    <div class="px-6 py-4 border-b border-gray-100 bg-gray-50/50 flex justify-between items-center">
+        <h3 class="font-semibold text-gray-800">Kayıtlı Müşteriler</h3>
+        <a href="{% url 'customer_add' %}" class="bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+            <i class="fa-solid fa-plus mr-1"></i> Yeni Müşteri
+        </a>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+            <thead>
+                <tr class="bg-white border-b border-gray-100 text-sm text-gray-500">
+                    <th class="py-4 px-6 font-medium">Ad Soyad</th>
+                    <th class="py-4 px-6 font-medium">Telefon</th>
+                    <th class="py-4 px-6 font-medium">E-posta</th>
+                    <th class="py-4 px-6 font-medium">Kayıt Tarihi</th>
+                    <th class="py-4 px-6 font-medium text-center">İşlemler</th>
+                </tr>
+            </thead>
+            <tbody class="text-sm">
+                {% for customer in customers %}
+                <tr class="border-b border-gray-50 hover:bg-gray-50 transition-colors">
+                    <td class="py-3 px-6 font-medium text-gray-800">{{ customer.full_name }}</td>
+                    <td class="py-3 px-6 text-gray-600">{{ customer.phone|default:"-" }}</td>
+                    <td class="py-3 px-6 text-gray-600">{{ customer.email|default:"-" }}</td>
+                    <td class="py-3 px-6 text-gray-500">{{ customer.created_at|date:"d M Y" }}</td>
+                    <td class="py-3 px-6 text-center">
+                        <a href="{% url 'customer_edit' customer.pk %}" class="text-blue-500 hover:text-blue-700" title="Düzenle"><i class="fa-solid fa-pen-to-square"></i></a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="py-8 text-center text-gray-500">Kayıtlı müşteri bulunamadı.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
