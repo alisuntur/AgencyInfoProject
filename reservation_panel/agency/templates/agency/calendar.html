@@ -1,0 +1,53 @@
+{% extends 'agency/base.html' %}
+
+{% block title %}Takvim | AgencyInfo{% endblock %}
+{% block page_title %}Rezervasyon Takvimi{% endblock %}
+
+{% block content %}
+<div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+    <div id="calendar"></div>
+</div>
+
+<!-- FullCalendar JS & CSS -->
+<script src='https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js'></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        var calendarEl = document.getElementById('calendar');
+        var calendar = new FullCalendar.Calendar(calendarEl, {
+            initialView: 'dayGridMonth',
+            locale: 'tr',
+            headerToolbar: {
+                left: 'prev,next today',
+                center: 'title',
+                right: 'dayGridMonth,timeGridWeek,timeGridDay'
+            },
+            events: '/agency/api/reservations/',
+            eventClick: function(info) {
+                // Etkinliğe tıklandığında rezervasyon düzenleme sayfasına git
+                if (info.event.url) {
+                    window.location.href = info.event.url;
+                    info.jsEvent.preventDefault();
+                }
+            }
+        });
+        calendar.render();
+    });
+</script>
+<style>
+    .fc-event {
+        cursor: pointer;
+        padding: 2px 4px;
+        border-radius: 4px;
+        color: white !important;
+    }
+    .fc-toolbar-title {
+        font-size: 1.25rem !important;
+        font-weight: 600;
+        color: #1f2937;
+    }
+    .fc-button-primary {
+        background-color: #0d9488 !important; /* Teal 600 */
+        border-color: #0d9488 !important;
+    }
+</style>
+{% endblock %}

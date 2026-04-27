@@ -1,0 +1,68 @@
+{% extends 'agency/base.html' %}
+
+{% block title %}Giderler | AgencyInfo{% endblock %}
+{% block page_title %}Gider Yönetimi{% endblock %}
+
+{% block content %}
+<div class="mb-6 flex justify-between items-center">
+    <div>
+        <h2 class="text-2xl font-bold text-gray-800">Acente Giderleri</h2>
+        <p class="text-sm text-gray-500 mt-1">Yakıt, Maaş, Ofis ve diğer harcamalar</p>
+    </div>
+    <a href="{% url 'expense_add' %}" class="bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-lg font-medium transition-colors shadow-sm flex items-center gap-2">
+        <i class="fa-solid fa-plus"></i> Yeni Gider Ekle
+    </a>
+</div>
+
+<div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm text-gray-600">
+            <thead class="bg-gray-50 border-b border-gray-100 text-gray-700">
+                <tr>
+                    <th class="px-6 py-4 font-semibold">Tarih</th>
+                    <th class="px-6 py-4 font-semibold">Başlık</th>
+                    <th class="px-6 py-4 font-semibold">Kategori</th>
+                    <th class="px-6 py-4 font-semibold">Tutar</th>
+                    <th class="px-6 py-4 font-semibold text-right">İşlemler</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100">
+                {% for expense in expenses %}
+                <tr class="hover:bg-gray-50 transition-colors group">
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="flex items-center gap-2">
+                            <i class="fa-regular fa-calendar text-gray-400"></i>
+                            <span class="font-medium text-gray-800">{{ expense.expense_date|date:"d M Y" }}</span>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 font-medium text-gray-800">{{ expense.title }}</td>
+                    <td class="px-6 py-4">
+                        <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-100">
+                            {{ expense.get_category_display }}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 font-bold text-red-600">-₺{{ expense.amount }}</td>
+                    <td class="px-6 py-4 text-right">
+                        <a href="{% url 'expense_edit' expense.pk %}" class="text-gray-400 hover:text-teal-600 transition-colors p-2" title="Düzenle">
+                            <i class="fa-solid fa-pen-to-square"></i>
+                        </a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="px-6 py-8 text-center text-gray-500">
+                        <div class="flex flex-col items-center justify-center">
+                            <div class="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mb-3">
+                                <i class="fa-solid fa-receipt text-2xl text-gray-400"></i>
+                            </div>
+                            <p class="text-base font-medium text-gray-800">Henüz gider kaydedilmemiş.</p>
+                            <p class="text-sm mt-1">İlk harcamanızı eklemek için "Yeni Gider Ekle" butonunu kullanın.</p>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

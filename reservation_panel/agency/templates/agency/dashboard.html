@@ -4,7 +4,7 @@
 {% block page_title %}Genel Bakış{% endblock %}
 
 {% block content %}
-<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
     <!-- Müşteriler -->
     <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 flex items-center hover:shadow-md transition-shadow">
         <div class="w-14 h-14 rounded-full bg-blue-50 flex items-center justify-center text-blue-500 mr-4">
@@ -38,14 +38,36 @@
         </div>
     </div>
 
-    <!-- Kazanç -->
+    <!-- Ciro -->
     <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 flex items-center hover:shadow-md transition-shadow">
         <div class="w-14 h-14 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-500 mr-4">
             <i class="fa-solid fa-wallet text-2xl"></i>
         </div>
         <div>
-            <p class="text-sm font-medium text-gray-500">Bekleyen/Onaylı Ciro</p>
+            <p class="text-sm font-medium text-gray-500">Toplam Ciro</p>
             <h3 class="text-2xl font-bold text-gray-800">₺{{ total_revenue|floatformat:2 }}</h3>
+        </div>
+    </div>
+
+    <!-- Gider -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 flex items-center hover:shadow-md transition-shadow">
+        <div class="w-14 h-14 rounded-full bg-red-50 flex items-center justify-center text-red-500 mr-4">
+            <i class="fa-solid fa-receipt text-2xl"></i>
+        </div>
+        <div>
+            <p class="text-sm font-medium text-gray-500">Toplam Gider</p>
+            <h3 class="text-2xl font-bold text-gray-800">₺{{ total_expenses|floatformat:2 }}</h3>
+        </div>
+    </div>
+
+    <!-- Net Kâr -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 flex items-center hover:shadow-md transition-shadow">
+        <div class="w-14 h-14 rounded-full {% if net_profit >= 0 %}bg-teal-50 text-teal-500{% else %}bg-rose-50 text-rose-500{% endif %} flex items-center justify-center mr-4">
+            <i class="fa-solid fa-chart-line text-2xl"></i>
+        </div>
+        <div>
+            <p class="text-sm font-medium text-gray-500">Net Kâr</p>
+            <h3 class="text-2xl font-bold {% if net_profit >= 0 %}text-teal-600{% else %}text-rose-600{% endif %}">₺{{ net_profit|floatformat:2 }}</h3>
         </div>
     </div>
 </div>
@@ -98,5 +120,73 @@
             </table>
         </div>
     </div>
+    
+    <!-- Grafikler (Yeni Eklendi) -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 flex flex-col justify-center items-center">
+        <h3 class="font-semibold text-gray-800 self-start mb-4">Hizmet Türü Dağılımı</h3>
+        <div class="w-full max-w-xs aspect-square">
+            <canvas id="typeChart"></canvas>
+        </div>
+    </div>
 </div>
+
+<div class="mt-6 bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+    <h3 class="font-semibold text-gray-800 mb-4">Aylık Gelir Trendi</h3>
+    <div class="w-full h-72">
+        <canvas id="trendChart"></canvas>
+    </div>
+</div>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    // JSON Verileri
+    const chartLabels = JSON.parse('{{ chart_labels|safe }}');
+    const chartData = JSON.parse('{{ chart_data|safe }}');
+    const trendLabels = JSON.parse('{{ trend_labels|safe }}');
+    const trendData = JSON.parse('{{ trend_data|safe }}');
+
+    // Pie Chart
+    const ctxPie = document.getElementById('typeChart').getContext('2d');
+    new Chart(ctxPie, {
+        type: 'doughnut',
+        data: {
+            labels: chartLabels,
+            datasets: [{
+                data: chartData,
+                backgroundColor: ['#8b5cf6', '#f97316'], // Purple, Orange
+                borderWidth: 0,
+                hoverOffset: 4
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom' } }
+        }
+    });
+
+    // Bar/Line Chart
+    const ctxLine = document.getElementById('trendChart').getContext('2d');
+    new Chart(ctxLine, {
+        type: 'line',
+        data: {
+            labels: trendLabels,
+            datasets: [{
+                label: 'Aylık Gelir (₺)',
+                data: trendData,
+                borderColor: '#14b8a6', // Teal
+                backgroundColor: 'rgba(20, 184, 166, 0.1)',
+                borderWidth: 2,
+                fill: true,
+                tension: 0.3
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: { y: { beginAtZero: true } }
+        }
+    });
+</script>
 {% endblock %}

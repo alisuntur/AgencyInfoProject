@@ -31,6 +31,12 @@
             <a href="{% url 'reservation_list' %}" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-slate-800 transition-colors {% if 'reservation' in request.resolver_match.url_name %}bg-slate-800 text-teal-400{% endif %}">
                 <i class="fa-solid fa-calendar-check w-5"></i> Rezervasyonlar
             </a>
+            <a href="{% url 'calendar' %}" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-slate-800 transition-colors {% if 'calendar' in request.resolver_match.url_name %}bg-slate-800 text-teal-400{% endif %}">
+                <i class="fa-solid fa-calendar-days w-5"></i> Takvim
+            </a>
+            <a href="{% url 'expense_list' %}" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-slate-800 transition-colors {% if 'expense' in request.resolver_match.url_name %}bg-slate-800 text-teal-400{% endif %}">
+                <i class="fa-solid fa-receipt w-5"></i> Giderler
+            </a>
         </nav>
         <div class="p-4 border-t border-slate-700">
             <a href="{% url 'logout' %}" class="flex items-center gap-3 px-4 py-3 text-red-400 hover:bg-slate-800 rounded-lg transition-colors">

@@ -23,4 +23,14 @@ urlpatterns = [
     path('reservations/edit/<int:pk>/', views.reservation_edit, name='reservation_edit'),
     path('reservations/<int:reservation_id>/pay/', views.add_payment, name='add_payment'),
     path('reservations/export/', views.export_reservations_excel, name='export_reservations_excel'),
+    path('reservations/<int:pk>/receipt/', views.generate_receipt_pdf, name='generate_receipt_pdf'),
+
+    # Calendar
+    path('calendar/', views.calendar_view, name='calendar'),
+    path('api/reservations/', views.api_reservations, name='api_reservations'),
+
+    # Expenses
+    path('expenses/', views.expense_list, name='expense_list'),
+    path('expenses/add/', views.expense_edit, name='expense_add'),
+    path('expenses/edit/<int:pk>/', views.expense_edit, name='expense_edit'),
 ]

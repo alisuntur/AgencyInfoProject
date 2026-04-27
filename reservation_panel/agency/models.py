@@ -82,3 +82,22 @@ class Payment(models.Model):
 
     def __str__(self):
         return f"{self.reservation.customer.full_name} - ₺{self.amount} ({self.get_payment_method_display()})"
+
+class Expense(models.Model):
+    EXPENSE_CATEGORIES = (
+        ('FUEL', 'Yakıt'),
+        ('SALARY', 'Maaş'),
+        ('OFFICE', 'Ofis Giderleri'),
+        ('MARKETING', 'Reklam/Pazarlama'),
+        ('OTHER', 'Diğer'),
+    )
+    agency = models.ForeignKey(Agency, on_delete=models.CASCADE, related_name='expenses')
+    title = models.CharField(max_length=150)
+    category = models.CharField(max_length=20, choices=EXPENSE_CATEGORIES, default='OTHER')
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    expense_date = models.DateField()
+    notes = models.TextField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.title} - ₺{self.amount}"
