@@ -29,6 +29,11 @@ class VehicleForm(TailwindModelForm):
         }
 
 class ReservationForm(TailwindModelForm):
+    def __init__(self, *args, agency=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field, model in [('customer', Customer), ('tour', Tour), ('vehicle', Vehicle)]:
+            self.fields[field].queryset = model.objects.filter(agency=agency) if agency is not None else model.objects.none()
+
     class Meta:
         model = Reservation
         fields = ['customer', 'tour', 'vehicle', 'start_date', 'end_date', 'total_price', 'status']
@@ -75,6 +80,8 @@ class ExpenseForm(TailwindModelForm):
         }
 from django.contrib.auth.models import User
 
+from django.contrib.auth.password_validation import validate_password
+
 class UserCreateForm(forms.ModelForm):
     password = forms.CharField(widget=forms.PasswordInput, label="Şifre")
     role = forms.ChoiceField(choices=(('ADMIN', 'Yönetici'), ('STAFF', 'Personel')), label="Rol")
@@ -87,6 +94,11 @@ class UserCreateForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         for field_name, field in self.fields.items():
             field.widget.attrs['class'] = 'w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition-colors'
+
+    def clean_password(self):
+        password = self.cleaned_data['password']
+        validate_password(password, User(username=self.data.get('username', ''), email=self.data.get('email', '')))
+        return password
 
     def save(self, commit=True):
         user = super().save(commit=False)
