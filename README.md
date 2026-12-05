@@ -158,3 +158,7 @@ AgencyInfo, seyahat acentelerinin günlük operasyonlarını (Rezervasyon, Müş
 
 ---
 *Bu proje modern seyahat acenteciliği için hız ve verimlilik odaklı geliştirilmiştir.*
+
+## Security configuration
+
+Set DJANGO_SECRET_KEY to a new random secret of at least 50 characters. For local HTTP development explicitly set DJANGO_DEBUG=1; otherwise HTTPS and secure cookies are required. Set DJANGO_ALLOWED_HOSTS to the deployment host names. Rotate previously deployed secrets. Do not serve MEDIA_ROOT directly through a web server: document requests must pass the agency-scoped authorization view. Reservation choices are restricted to the current agency and expense editing requires the administrator role. The existing demo creation script is destructive and must only be used on a disposable database; this revision does not modify that script. Login throttling, upload limits, complete role audit and runtime tests remain outstanding. Do not use real customer documents before these checks are complete.

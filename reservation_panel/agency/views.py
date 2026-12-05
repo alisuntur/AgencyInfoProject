@@ -2,7 +2,10 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.db.models import Sum, Q
-from django.http import HttpResponse
+from django.http import HttpResponse, FileResponse, Http404
+from functools import wraps
+from django.db import transaction
+from django.db.models import Q as DocumentQuery
 from .models import Customer, Tour, Vehicle, Reservation, Payment, Expense, UserProfile
 from .forms import CustomerForm, TourForm, VehicleForm, ReservationForm, PaymentForm, ExpenseForm, UserCreateForm
 import openpyxl
@@ -10,15 +13,44 @@ import openpyxl
 from django.db.models.functions import TruncMonth
 import json
 
+def agency_member(view_func):
+    @wraps(view_func)
+    def wrapped(request, *args, **kwargs):
+        if getattr(request.user, 'profile', None) is None:
+            return HttpResponse("Agency membership required.", status=403)
+        return view_func(request, *args, **kwargs)
+    return wrapped
+
+@login_required
+@agency_member
+def protected_document(request, document_path):
+    customer = Customer.objects.filter(agency=request.user.profile.agency).filter(
+        DocumentQuery(identity_image=document_path) | DocumentQuery(license_image=document_path)
+    ).first()
+    if customer is None:
+        raise Http404()
+    document = customer.identity_image if customer.identity_image.name == document_path else customer.license_image
+    if not document:
+        raise Http404()
+    try:
+        stream = document.open('rb')
+    except (FileNotFoundError, OSError):
+        raise Http404()
+    response = FileResponse(stream, as_attachment=True, filename=document.name.rsplit('/', 1)[-1], content_type='application/octet-stream')
+    response['Cache-Control'] = 'private, no-store'
+    return response
+
 def admin_only(view_func):
+    @wraps(view_func)
     def wrapper_func(request, *args, **kwargs):
-        if request.user.profile.role == 'ADMIN':
+        if getattr(getattr(request.user, 'profile', None), 'role', None) == 'ADMIN':
             return view_func(request, *args, **kwargs)
         else:
             return HttpResponse("Bu sayfaya erişim yetkiniz yok.", status=403)
     return wrapper_func
 
 @login_required
+@agency_member
 def dashboard(request):
     import json
     from django.utils import timezone
@@ -104,16 +136,19 @@ def dashboard(request):
 
 # --- LIST VIEWS ---
 @login_required
+@agency_member
 def customer_list(request):
     customers = Customer.objects.filter(agency=request.user.profile.agency).order_by('-created_at')
     return render(request, 'agency/customer_list.html', {'customers': customers})
 
 @login_required
+@agency_member
 def tour_list(request):
     tours = Tour.objects.filter(agency=request.user.profile.agency).order_by('-created_at')
     return render(request, 'agency/tour_list.html', {'tours': tours})
 
 @login_required
+@agency_member
 def vehicle_list(request):
     from django.utils import timezone
     from datetime import timedelta
@@ -127,6 +162,7 @@ def vehicle_list(request):
     })
 
 @login_required
+@agency_member
 def reservation_list(request):
     reservations = Reservation.objects.filter(agency=request.user.profile.agency).order_by('-start_date')
     return render(request, 'agency/reservation_list.html', {'reservations': reservations})
@@ -137,14 +173,14 @@ def generic_edit(request, form_class, model_class, list_url_name, pk=None, templ
     instance = get_object_or_404(model_class, pk=pk, agency=agency) if pk else None
     
     if request.method == 'POST':
-        form = form_class(request.POST, request.FILES, instance=instance)
+        form = form_class(request.POST, request.FILES, instance=instance, **({'agency': agency} if form_class is ReservationForm else {}))
         if form.is_valid():
             obj = form.save(commit=False)
             obj.agency = agency
             obj.save()
             return redirect(list_url_name)
     else:
-        form = form_class(instance=instance)
+        form = form_class(instance=instance, **({'agency': agency} if form_class is ReservationForm else {}))
     
     context = {
         'form': form,
@@ -154,19 +190,24 @@ def generic_edit(request, form_class, model_class, list_url_name, pk=None, templ
     return render(request, template_name, context)
 
 @login_required
+@agency_member
 def customer_edit(request, pk=None): return generic_edit(request, CustomerForm, Customer, 'customer_list', pk)
 
 @login_required
+@agency_member
 def tour_edit(request, pk=None): return generic_edit(request, TourForm, Tour, 'tour_list', pk)
 
 @login_required
+@agency_member
 def vehicle_edit(request, pk=None): return generic_edit(request, VehicleForm, Vehicle, 'vehicle_list', pk)
 
 @login_required
+@agency_member
 def reservation_edit(request, pk=None): return generic_edit(request, ReservationForm, Reservation, 'reservation_list', pk)
 
 # --- PAYMENT ---
 @login_required
+@agency_member
 def add_payment(request, reservation_id):
     reservation = get_object_or_404(Reservation, pk=reservation_id, agency=request.user.profile.agency)
     if request.method == 'POST':
@@ -190,6 +231,7 @@ def add_payment(request, reservation_id):
 
 # --- EXPORTS ---
 @login_required
+@agency_member
 def export_tours_excel(request):
     response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
     response['Content-Disposition'] = 'attachment; filename=turlar.xlsx'
@@ -210,6 +252,7 @@ def export_tours_excel(request):
     return response
 
 @login_required
+@agency_member
 def export_reservations_excel(request):
     response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
     response['Content-Disposition'] = 'attachment; filename=rezervasyonlar.xlsx'
@@ -243,10 +286,12 @@ def export_reservations_excel(request):
 from django.http import JsonResponse
 
 @login_required
+@agency_member
 def calendar_view(request):
     return render(request, 'agency/calendar.html')
 
 @login_required
+@agency_member
 def api_reservations(request):
     reservations = Reservation.objects.filter(agency=request.user.profile.agency)
     events = []
@@ -273,18 +318,22 @@ def api_reservations(request):
 
 # --- EXPENSE VIEWS ---
 @login_required
+@agency_member
 @admin_only
 def expense_list(request):
     expenses = Expense.objects.filter(agency=request.user.profile.agency).order_by('-expense_date')
     return render(request, 'agency/expense_list.html', {'expenses': expenses})
 
 @login_required
+@agency_member
+@admin_only
 def expense_edit(request, pk=None): return generic_edit(request, ExpenseForm, Expense, 'expense_list', pk)
 
 import openpyxl
 from django.utils import timezone
 
 @login_required
+@agency_member
 def generate_receipt_excel(request, pk):
     reservation = get_object_or_404(Reservation, pk=pk, agency=request.user.profile.agency)
     
@@ -364,23 +413,22 @@ def generate_receipt_excel(request, pk):
     return response
 
 @login_required
+@agency_member
 @admin_only
 def user_list(request):
     profiles = UserProfile.objects.filter(agency=request.user.profile.agency)
     return render(request, 'agency/user_list.html', {'profiles': profiles})
 
 @login_required
+@agency_member
 @admin_only
 def user_create(request):
     if request.method == 'POST':
         form = UserCreateForm(request.POST)
         if form.is_valid():
-            user = form.save()
-            UserProfile.objects.create(
-                user=user,
-                agency=request.user.profile.agency,
-                role=form.cleaned_data['role']
-            )
+            with transaction.atomic():
+                user = form.save()
+                UserProfile.objects.create(user=user, agency=request.user.profile.agency, role=form.cleaned_data['role'])
             return redirect('user_list')
     else:
         form = UserCreateForm()
